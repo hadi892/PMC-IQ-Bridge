@@ -32,9 +32,6 @@ func softComponent(v float32) byte {
 // rotations 4..7 additionally conjugate the Q component. The input is copied.
 func RotateQPSKSoftSymbols(soft []byte, rotation int) []byte {
 	out := append([]byte(nil), soft...)
-	if len(out)%2 != 0 {
-		return out
-	}
 	rotation %= 8
 	if rotation < 0 {
 		rotation += 8
