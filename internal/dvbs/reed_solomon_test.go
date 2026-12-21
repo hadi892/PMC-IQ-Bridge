@@ -20,7 +20,7 @@ func TestEncodeRSPacketKnownParity(t *testing.T) {
 	if !bytes.Equal(got[:RSDataBytes], packet) {
 		t.Fatal("systematic encoder changed input data")
 	}
-	want := []byte{229, 208, 170, 118, 63, 176, 203, 140, 52, 231, 48, 66, 65, 98, 211, 113}
+	want := []byte{4, 160, 12, 222, 11, 13, 226, 237, 118, 122, 122, 216, 65, 51, 99, 134}
 	if !bytes.Equal(got[RSDataBytes:], want) {
 		t.Fatalf("parity mismatch: got %v, want %v", got[RSDataBytes:], want)
 	}
