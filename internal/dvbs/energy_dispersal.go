@@ -20,13 +20,21 @@ func RandomizeGroup(input []byte) ([]byte, error) {
 	out := append([]byte(nil), input...)
 	for packet := 0; packet < packetsPerGroup; packet++ {
 		offset := packet * TransportPacketSize
-		if input[offset] != SyncByte {
+		expected := SyncByte
+		if packet == 0 && input[offset] == InvertedSyncByte {
+			expected = InvertedSyncByte
+		}
+		if input[offset] != expected {
 			return nil, fmt.Errorf("packet %d: invalid MPEG-TS sync byte 0x%02X", packet, input[offset])
 		}
 	}
 
 	// ETSI EN 300 421: the first sync byte in each group is inverted.
-	out[0] = InvertedSyncByte
+	if input[0] == SyncByte {
+		out[0] = InvertedSyncByte
+	} else {
+		out[0] = SyncByte
+	}
 
 	// The DVB-S PRBS is x^15 + x^14 + 1, initialized with
 	// 100101010000000. This register representation follows the
