@@ -1,9 +1,10 @@
 package dvbs
 
 import (
-	"bytes"
 	"testing"
 )
+
+func abs32(v float32) float32 { if v < 0 { return -v }; return v }
 
 func TestRRCShaperChunkedEqualsBatch(t *testing.T) {
 	symbols := []complex64{1 + 1i, -1 + 1i, 1 - 1i, -1 - 1i}
@@ -25,7 +26,7 @@ func TestRRCShaperChunkedEqualsBatch(t *testing.T) {
 		t.Fatalf("streamed length %d, batch length %d (tap count %d)", len(streamed), len(batch), len(taps))
 	}
 	for i := range batch {
-		if real(streamed[i]-batch[i]) > 1e-5 || imag(streamed[i]-batch[i]) > 1e-5 {
+		if abs32(real(streamed[i]-batch[i])) > 1e-5 || abs32(imag(streamed[i]-batch[i])) > 1e-5 {
 			t.Fatalf("sample %d differs: streamed=%v batch=%v", i, streamed[i], batch[i])
 		}
 	}
@@ -58,10 +59,9 @@ func TestStreamEncoderProducesIQ(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 8 TS packets -> 8*204 RS bytes -> 8*204*8 coded bits
-	// -> 6528 QPSK symbols -> 26112 samples at 4 samples/symbol.
-	if len(iq) != 6528*4 {
-		t.Fatalf("got %d IQ samples, want %d", len(iq), 6528*4)
+	// 8 TS packets -> 1632 RS bytes -> 26112 coded bits
+	// -> 13056 QPSK symbols -> 52224 samples at 4 samples/symbol.
+	if len(iq) != 13056*4 {
+		t.Fatalf("got %d IQ samples, want %d", len(iq), 13056*4)
 	}
-	_ = bytes.Equal
 }
