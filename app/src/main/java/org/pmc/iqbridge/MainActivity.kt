@@ -30,7 +30,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stopButton: Button
     private lateinit var loadGeneratedButton: Button
     private lateinit var decodePlayButton: Button
-    private lateinit var directPlayButton: Button
     private var player: ExoPlayer? = null
     @Volatile private var bridge: Bridge? = null
     @Volatile private var generatedIq: File? = null
@@ -86,10 +85,6 @@ class MainActivity : AppCompatActivity() {
                 generatedIq?.takeIf { it.isFile }?.let { inspectIq(Uri.fromFile(it)) }
             }
         }
-        directPlayButton = Button(this).apply {
-            text = "پخش مستقیم استریم PMC"
-            setOnClickListener { playDirectHls() }
-        }
         decodePlayButton = Button(this).apply {
             text = "رمزگشایی فایل I/Q و پخش صدا و تصویر"
             isEnabled = false
@@ -117,7 +112,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(stopButton)
         root.addView(loadGeneratedButton)
         root.addView(decodePlayButton)
-        root.addView(directPlayButton)
         root.addView(status)
         root.addView(iqButton)
         root.addView(tsButton)
@@ -149,7 +143,7 @@ class MainActivity : AppCompatActivity() {
                     stopButton.isEnabled = false
                     loadGeneratedButton.isEnabled = output.isFile && output.length() >= 8L
                     decodePlayButton.isEnabled = output.isFile && output.length() >= 8L
-                    status.text = "فایل I/Q ساخته شد؛ برای دیدن PMC از دکمهٔ «پخش مستقیم استریم PMC» استفاده کن.\\nحجم I/Q: ${output.length()} بایت"
+                    status.text = "فایل I/Q ساخته شد. این فایل خروجی دیجیتال QPSK است و برای پخش به رمزگشایی معتبر نیاز دارد.\\nحجم I/Q: ${output.length()} بایت"
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -161,31 +155,6 @@ class MainActivity : AppCompatActivity() {
                 bridge = null
             }
         }.start()
-    }
-
-    private fun playDirectHls() {
-        val url = sourceUrl.text.toString().trim()
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            status.text = "آدرس HLS معتبر نیست."
-            return
-        }
-        runCatching {
-            val exo = player ?: ExoPlayer.Builder(this).build().also {
-                player = it
-                playerView.player = it
-                it.addListener(object : Player.Listener {
-                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                        status.text = "خطای پخش مستقیم HLS: ${error.message}"
-                    }
-                })
-            }
-            exo.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
-            exo.prepare()
-            exo.play()
-            status.text = "در حال پخش مستقیم PMC از HLS…"
-        }.onFailure {
-            status.text = "شروع پخش مستقیم ناموفق بود: ${it.message}"
-        }
     }
 
     private fun decodeGeneratedIqAndPlay() {
