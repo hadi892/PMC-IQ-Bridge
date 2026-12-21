@@ -28,13 +28,18 @@ func (w *Float32LEWriter) WriteSamples(samples []complex64) error {
 	if w == nil || w.w == nil {
 		return errors.New("iq: uninitialized writer")
 	}
-	var raw [8]byte
-	for _, sample := range samples {
-		binary.LittleEndian.PutUint32(raw[0:4], math.Float32bits(real(sample)))
-		binary.LittleEndian.PutUint32(raw[4:8], math.Float32bits(imag(sample)))
-		if _, err := w.w.Write(raw[:]); err != nil {
-			return err
-		}
+	raw := make([]byte, len(samples)*8)
+	for i, sample := range samples {
+		offset := i * 8
+		binary.LittleEndian.PutUint32(raw[offset:offset+4], math.Float32bits(real(sample)))
+		binary.LittleEndian.PutUint32(raw[offset+4:offset+8], math.Float32bits(imag(sample)))
+	}
+	n, err := w.w.Write(raw)
+	if err != nil {
+		return err
+	}
+	if n != len(raw) {
+		return io.ErrShortWrite
 	}
 	return nil
 }
