@@ -165,7 +165,7 @@ func (b *Bridge) DecodeIQToTransportStream(inputPath, outputPath string) error {
 	// traceback. Refuse large inputs rather than exhausting Android RAM.
 	const maxBatchIQBytes = int64(16 << 20)
 	if info.Size() > maxBatchIQBytes {
-		return fmt.Errorf("I/Q file is %d bytes; safe batch decoder limit is %d bytes. Use direct HLS playback for the PMC stream", info.Size(), maxBatchIQBytes)
+		return fmt.Errorf("I/Q file is %d bytes; safe batch decoder limit is %d bytes. Use a shorter I/Q capture or implement a streaming decoder", info.Size(), maxBatchIQBytes)
 	}
 	raw, err := os.ReadFile(inputPath)
 	if err != nil {
