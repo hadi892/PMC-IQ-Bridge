@@ -24,7 +24,7 @@ func softComponent(v float32) byte {
 	} else if v < -1 {
 		v = -1
 	}
-	return byte(float32(v)*127 + 127)
+	return byte(127 - float32(v)*127)
 }
 
 // RotateQPSKSoftSymbols applies one of KISS-DVB's eight tested ambiguity
