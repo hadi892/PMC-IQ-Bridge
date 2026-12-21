@@ -65,3 +65,23 @@ func TestStreamEncoderProducesIQ(t *testing.T) {
 		t.Fatalf("got %d IQ samples, want %d", len(iq), 13056*4)
 	}
 }
+
+func TestStreamEncoderKISSDefaultSamplesPerSymbol(t *testing.T) {
+	group := make([]byte, 8*TransportPacketSize)
+	for packet := 0; packet < 8; packet++ {
+		group[packet*TransportPacketSize] = SyncByte
+	}
+	encoder, err := NewStreamEncoder(2, 0.35)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iq, err := encoder.ProcessGroup(group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 8 packets produce 13056 QPSK symbols; KISS-DVB's configured
+	// 2 samples/symbol therefore requires 26112 complex samples.
+	if got, want := len(iq), 26112; got != want {
+		t.Fatalf("got %d IQ samples, want %d", got, want)
+	}
+}
