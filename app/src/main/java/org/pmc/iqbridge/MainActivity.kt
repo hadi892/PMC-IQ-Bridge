@@ -2,9 +2,13 @@ package org.pmc.iqbridge
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -13,12 +17,19 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import org.pmc.iqbridge.nativebridge.Mobilebridge
 import java.io.BufferedInputStream
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var playerView: PlayerView
+    private lateinit var sourceUrl: EditText
+    private lateinit var generateButton: Button
+    private lateinit var loadGeneratedButton: Button
     private var player: ExoPlayer? = null
+    @Volatile private var bridge: Any? = null
+    @Volatile private var generatedIq: File? = null
 
     private val pickIq = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { inspectIq(it) }
@@ -38,16 +49,33 @@ class MainActivity : AppCompatActivity() {
             textSize = 26f
         }
         val intro = TextView(this).apply {
-            text = "گیرنده و پل پردازش DVB-S"
+            text = "تبدیل استریم PMC به فایل I/Q با زنجیرهٔ DVB-S QPSK"
             textSize = 16f
         }
+        sourceUrl = EditText(this).apply {
+            hint = "آدرس HLS استریم PMC"
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText("https://pmchls.wns.live/hls/stream.m3u8")
+        }
         status = TextView(this).apply {
-            text = "برای شروع یک فایل انتخاب کنید."
+            text = "آدرس استریم را بررسی کن و ساخت فایل I/Q را آغاز کن."
             textSize = 15f
-            setPadding(0, 18, 0, 18)
+            setPadding(0, 14, 0, 14)
+        }
+        generateButton = Button(this).apply {
+            text = "دریافت PMC و ساخت فایل I/Q"
+            setOnClickListener { generateIqFromHls() }
+        }
+        loadGeneratedButton = Button(this).apply {
+            text = "انتخاب فایل I/Q تولیدشده"
+            isEnabled = false
+            setOnClickListener {
+                generatedIq?.takeIf { it.isFile }?.let { inspectIq(Uri.fromFile(it)) }
+            }
         }
         val iqButton = Button(this).apply {
-            text = "انتخاب فایل I/Q (CF32_LE)"
+            text = "انتخاب فایل I/Q موجود (CF32_LE)"
             setOnClickListener { pickIq.launch(arrayOf("*/*")) }
         }
         val tsButton = Button(this).apply {
@@ -63,11 +91,47 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(heading)
         root.addView(intro)
+        root.addView(sourceUrl)
+        root.addView(generateButton)
+        root.addView(loadGeneratedButton)
         root.addView(status)
         root.addView(iqButton)
         root.addView(tsButton)
         root.addView(playerView)
-        setContentView(root)
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun generateIqFromHls() {
+        val url = sourceUrl.text.toString().trim()
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+            status.text = "آدرس باید با http:// یا https:// شروع شود."
+            return
+        }
+        val outputDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val output = File(outputDir, "pmc-stream.cf32")
+        generateButton.isEnabled = false
+        loadGeneratedButton.isEnabled = false
+        status.text = "در حال اتصال به استریم PMC و ساخت I/Q…\nبرای استریم زنده، دریافت تا زمان توقف ادامه دارد."
+        Thread {
+            try {
+                val nativeBridge = Mobilebridge.newBridge()
+                bridge = nativeBridge
+                nativeBridge.generateHLS(url, output.absolutePath, 128000L, 2, 0.35)
+                generatedIq = output
+                runOnUiThread {
+                    generateButton.isEnabled = true
+                    loadGeneratedButton.isEnabled = output.isFile && output.length() >= 8L
+                    status.text = "فایل I/Q ساخته شد.\nحجم: ${output.length()} بایت\nنمونه‌های مختلط CF32_LE: ${output.length() / 8}\nمسیر: ${output.absolutePath}"
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    generateButton.isEnabled = true
+                    status.text = "ساخت I/Q ناموفق بود: ${error.message ?: error.javaClass.simpleName}\nبررسی کن که استریم، HLS قابل‌دسترسی و MPEG-TS بدون رمزگذاری باشد."
+                }
+            } finally {
+                bridge = null
+            }
+        }.start()
     }
 
     private fun inspectIq(uri: Uri) {
@@ -86,9 +150,7 @@ class MainActivity : AppCompatActivity() {
                     "حجم: $total بایت\nنمونه‌های مختلط CF32_LE: ${total / 8}\nبایت ناقص انتهایی: $remainder"
                 } ?: error("فایل قابل خواندن نیست")
             }.getOrElse { "خطا در خواندن فایل: ${it.message}" }
-            runOnUiThread {
-                status.text = "$result\nاین مرحله فقط ساختار فایل را بررسی می‌کند؛ هنوز رمزگشایی RF انجام نمی‌دهد."
-            }
+            runOnUiThread { status.text = result }
         }.start()
     }
 
@@ -118,6 +180,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { (bridge as? org.pmc.iqbridge.nativebridge.Bridge)?.cancel() }
         playerView.player = null
         player?.release()
         player = null
