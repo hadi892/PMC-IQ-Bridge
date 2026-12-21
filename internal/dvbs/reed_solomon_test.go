@@ -44,3 +44,25 @@ func TestEncodeRSStreamRejectsPartialPacket(t *testing.T) {
 		t.Fatal("expected partial-packet error")
 	}
 }
+
+func TestEncodeRSPacketHasZeroSyndromes(t *testing.T) {
+	packet := make([]byte, RSDataBytes)
+	packet[0] = SyncByte
+	for i := 1; i < len(packet); i++ {
+		packet[i] = byte(i*73 + 19)
+	}
+	codeword, err := EncodeRSPacket(packet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for root := 0; root < RSParityBytes; root++ {
+		x := rsExp[root]
+		var syndrome byte
+		for _, value := range codeword {
+			syndrome = gfMul(syndrome, x) ^ value
+		}
+		if syndrome != 0 {
+			t.Fatalf("syndrome at alpha^%d = 0x%02X, want zero", root, syndrome)
+		}
+	}
+}
