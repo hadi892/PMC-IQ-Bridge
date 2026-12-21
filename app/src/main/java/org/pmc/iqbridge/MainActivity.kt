@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var generateButton: Button
     private lateinit var stopButton: Button
     private lateinit var loadGeneratedButton: Button
+    private lateinit var decodePlayButton: Button
     private var player: ExoPlayer? = null
     @Volatile private var bridge: Bridge? = null
     @Volatile private var generatedIq: File? = null
@@ -84,6 +85,11 @@ class MainActivity : AppCompatActivity() {
                 generatedIq?.takeIf { it.isFile }?.let { inspectIq(Uri.fromFile(it)) }
             }
         }
+        decodePlayButton = Button(this).apply {
+            text = "رمزگشایی فایل I/Q و پخش صدا و تصویر"
+            isEnabled = false
+            setOnClickListener { decodeGeneratedIqAndPlay() }
+        }
         val iqButton = Button(this).apply {
             text = "انتخاب فایل I/Q موجود (CF32_LE)"
             setOnClickListener { pickIq.launch(arrayOf("*/*")) }
@@ -105,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(generateButton)
         root.addView(stopButton)
         root.addView(loadGeneratedButton)
+        root.addView(decodePlayButton)
         root.addView(status)
         root.addView(iqButton)
         root.addView(tsButton)
@@ -123,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         generateButton.isEnabled = false
         stopButton.isEnabled = true
         loadGeneratedButton.isEnabled = false
+        decodePlayButton.isEnabled = false
         status.text = "در حال اتصال به استریم PMC و ساخت I/Q…\nبرای استریم زنده، دریافت تا زمان توقف ادامه دارد."
         Thread {
             try {
@@ -136,6 +144,7 @@ class MainActivity : AppCompatActivity() {
                     generateButton.isEnabled = true
                     stopButton.isEnabled = false
                     loadGeneratedButton.isEnabled = output.isFile && output.length() >= 8L
+                    decodePlayButton.isEnabled = output.isFile && output.length() >= 8L
                     status.text = "فایل I/Q به MPEG-TS تبدیل شد.\\nحجم I/Q: ${output.length()} بایت\\nحجم MPEG-TS: ${transport.length()} بایت\\nدر حال تلاش برای پخش خودکار…"
                     playTransportStream(Uri.fromFile(transport))
                 }
@@ -147,6 +156,38 @@ class MainActivity : AppCompatActivity() {
                 }
             } finally {
                 bridge = null
+            }
+        }.start()
+    }
+
+    private fun decodeGeneratedIqAndPlay() {
+        val input = generatedIq?.takeIf { it.isFile && it.length() >= 8L }
+        if (input == null) {
+            status.text = "ابتدا فایل I/Q را تولید یا انتخاب کن."
+            decodePlayButton.isEnabled = false
+            return
+        }
+        decodePlayButton.isEnabled = false
+        status.text = "در حال رمزگشایی QPSK و تبدیل I/Q به MPEG-TS…"
+        Thread {
+            val transport = File(input.parentFile, "pmc-recovered.ts")
+            val result = runCatching {
+                val nativeBridge = Mobilebridge.newBridge()
+                nativeBridge.decodeIQToTransportStream(input.absolutePath, transport.absolutePath)
+                transport
+            }
+            runOnUiThread {
+                decodePlayButton.isEnabled = true
+                result.onSuccess { ts ->
+                    if (ts.length() == 0L) {
+                        status.text = "رمزگشایی خروجی خالی تولید کرد؛ این فایل I/Q به‌صورت معتبر قابل رمزگشایی نیست."
+                    } else {
+                        status.text = "MPEG-TS ساخته شد (\${ts.length()} بایت). پخش در حال آغاز است…"
+                        playTransportStream(Uri.fromFile(ts))
+                    }
+                }.onFailure { error ->
+                    status.text = "رمزگشایی ناموفق بود: \${error.message ?: error.javaClass.simpleName}"
+                }
             }
         }.start()
     }
