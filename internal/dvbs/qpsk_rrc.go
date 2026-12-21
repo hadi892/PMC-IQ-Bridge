@@ -3,7 +3,6 @@ package dvbs
 import (
 	"fmt"
 	"math"
-	"math/cmplx"
 )
 
 // MapQPSK maps an MSB-first coded bit stream to Gray-labelled DVB-S QPSK
@@ -113,6 +112,5 @@ func ShapeRRC(symbols []complex64, samplesPerSymbol, spanSymbols int, rolloff fl
 			output[n+k] += sample * complex(float32(tap), 0)
 		}
 	}
-	_ = cmplx.Abs // keep complex-number semantics explicit for downstream DSP users
 	return output, nil
 }
