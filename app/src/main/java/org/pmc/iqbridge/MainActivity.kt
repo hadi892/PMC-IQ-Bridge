@@ -17,7 +17,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import org.pmc.iqbridge.nativebridge.Bridge\nimport org.pmc.iqbridge.nativebridge.Mobilebridge
+import org.pmc.iqbridge.nativebridge.Bridge
+import org.pmc.iqbridge.nativebridge.Mobilebridge
 import java.io.BufferedInputStream
 import java.io.File
 
@@ -26,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var sourceUrl: EditText
     private lateinit var generateButton: Button
+    private lateinit var stopButton: Button
     private lateinit var loadGeneratedButton: Button
     private var player: ExoPlayer? = null
     @Volatile private var bridge: Bridge? = null
@@ -67,7 +69,15 @@ class MainActivity : AppCompatActivity() {
             text = "دریافت PMC و ساخت فایل I/Q"
             setOnClickListener { generateIqFromHls() }
         }
-        stopButton = Button(this).apply {\n            text = "توقف دریافت استریم"\n            isEnabled = false\n            setOnClickListener {\n                bridge?.cancel()\n                status.text = "درخواست توقف ارسال شد؛ فایل I/Q در حال نهایی‌سازی است."\n            }\n        }\n        loadGeneratedButton = Button(this).apply {
+        stopButton = Button(this).apply {
+            text = "توقف دریافت استریم"
+            isEnabled = false
+            setOnClickListener {
+                bridge?.cancel()
+                status.text = "درخواست توقف ارسال شد؛ فایل I/Q در حال نهایی‌سازی است."
+            }
+        }
+        loadGeneratedButton = Button(this).apply {
             text = "انتخاب فایل I/Q تولیدشده"
             isEnabled = false
             setOnClickListener {
@@ -93,6 +103,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(intro)
         root.addView(sourceUrl)
         root.addView(generateButton)
+        root.addView(stopButton)
         root.addView(loadGeneratedButton)
         root.addView(status)
         root.addView(iqButton)
@@ -110,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         val outputDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
         val output = File(outputDir, "pmc-stream.cf32")
         generateButton.isEnabled = false
+        stopButton.isEnabled = true
         loadGeneratedButton.isEnabled = false
         status.text = "در حال اتصال به استریم PMC و ساخت I/Q…\nبرای استریم زنده، دریافت تا زمان توقف ادامه دارد."
         Thread {
@@ -120,12 +132,14 @@ class MainActivity : AppCompatActivity() {
                 generatedIq = output
                 runOnUiThread {
                     generateButton.isEnabled = true
+                    stopButton.isEnabled = false
                     loadGeneratedButton.isEnabled = output.isFile && output.length() >= 8L
                     status.text = "فایل I/Q ساخته شد.\nحجم: ${output.length()} بایت\nنمونه‌های مختلط CF32_LE: ${output.length() / 8}\nمسیر: ${output.absolutePath}"
                 }
             } catch (error: Exception) {
                 runOnUiThread {
                     generateButton.isEnabled = true
+                    stopButton.isEnabled = false
                     status.text = "ساخت I/Q ناموفق بود: ${error.message ?: error.javaClass.simpleName}\nبررسی کن که استریم، HLS قابل‌دسترسی و MPEG-TS بدون رمزگذاری باشد."
                 }
             } finally {
