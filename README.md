@@ -1,54 +1,76 @@
 # PMC-IQ-Bridge
 
-Go implementation of a pipeline that can carry an **actual PMC MPEG transport
-stream** through a DVB-S-compatible baseband encoder and write raw complex
-S16 IQ samples for file-based receiver input.
+A Go program that converts MPEG-TS bytes obtained from an HLS playlist into a
+DVB-S QPSK complex-baseband IQ file intended for the **unchanged** KISS-DVB
+`CFileFrontend`.
 
-## Current status
+## Implemented modules
 
-- [x] Go module initialized.
-- [x] 188-byte MPEG-TS packet reader with sync recovery.
-- [ ] HLS playlist and segment reader (pin gohlslib v1.4.0).
-- [ ] DVB-S energy dispersal (PRBS).
-- [ ] DVB-S shortened RS(204,188) outer coding.
-- [ ] DVB-S convolutional interleaver.
-- [ ] DVB-S convolutional coding, rate 1/2.
-- [ ] QPSK mapping and RRC pulse shaping.
-- [x] Headerless interleaved complex-float32 LE writer for KISS-DVB CFileFrontend.
-- [ ] End-to-end verification against KISS-DVB.
+- HLS reader for master/media playlists, relative segment URLs, live playlist
+  refresh, and lowest-bandwidth variant selection (or a configured cap).
+- MPEG-TS 188-byte packet alignment and sync recovery.
+- DVB-S energy dispersal in groups of eight TS packets.
+- Shortened systematic RS(204,188) outer encoder over GF(256), polynomial
+  0x11D, roots alpha^0 through alpha^15.
+- Forney convolutional byte interleaver, I=12 and M=17.
+- K=7, rate-1/2 convolutional encoder. Its bit order follows the
+  0x4F/0x6D polynomial convention used by KISS-DVB's Viterbi27 implementation.
+- Gray QPSK mapper and RRC pulse shaping (roll-off 0.35 by default).
+- Headerless CF32_LE IQ writer: float32 I followed by float32 Q, little-endian.
+- CLI: HLS URL in, raw IQ file and JSON metadata out.
 
-## Data path
+## Pipeline
 
-`PMC M3U8 -> HLS -> MPEG-TS -> 188-byte packets -> DVB-S FEC -> QPSK/RRC
--> raw CF32_LE IQ -> KISS-DVB CFileFrontend`
+`M3U8 -> HLS TS segments -> 188-byte TS packets -> energy dispersal
+-> RS(204,188) -> convolutional interleaver -> convolutional encoder
+-> QPSK -> RRC -> CF32_LE IQ`
 
-The TS reader in `internal/mpegts` accepts arbitrary byte chunking, aligns
-188-byte packets using the 0x47 sync byte, and attempts to recover after
-junk or a lost alignment.
+Example invocation:
 
-## IQ file contract (target)
+```sh
+go run ./cmd/pmc-iq-bridge -url "https://example.invalid/live.m3u8" -out pmc.cf32
+```
 
-- IEEE-754 complex float32 samples (8 bytes per complex sample).
-- Interleaved I,Q components: float32(I), then float32(Q).
-- Little-endian byte order.
-- Headerless raw file; sample rate and symbol rate must be configured
-  separately by the receiver.
+The default HLS variant cap is 128 kbit/s. Use `-max-bandwidth 0` to select
+the lowest advertised variant without a fixed cap. The nominal symbol rate
+and samples per symbol are configurable; the output metadata records the
+sample rate as their product. The receiver must be configured with matching
+sample/symbol rates.
 
-**Compatibility finding:** the inspected KISS-DVB CFileFrontend reads into
-`[]complex64` using `binary.Read` with little-endian encoding. The file writer
-therefore targets CF32_LE, not CS16_LE. This verifies the file reader's data
-representation, but does not yet prove that the generated DVB-S waveform will
-lock and decode end-to-end.
+## KISS-DVB compatibility
 
-## Scope and limitations
+The KISS-DVB `CFileFrontend` source was inspected read-only. It reads a
+`[]complex64` from a little-endian binary file, so the IQ output format is
+headerless CF32_LE (8 bytes per complex sample), not CS16_LE. No source files
+in the KISS-DVB repository are changed by this project.
 
-This software can generate digital baseband IQ samples that encode the
-received PMC transport-stream bytes. It does not capture PMC satellite RF,
-does not create a Ku-band RF transmission, and does not remove the need to
-obtain the HLS media bytes at least once. Offline playback is possible only
-from segments that were previously downloaded or cached.
+The byte representation is confirmed. Full end-to-end demodulation by KISS-DVB
+has **not** yet been demonstrated; sample-rate configuration, convolutional
+interoperability, and receiver lock still require an independent test using
+an actual media stream.
 
-## Build status
+## HLS limitations
 
-The code has not yet been built or tested in this repository. The included
-unit tests define the first packet-alignment checks.
+The current HLS reader handles MPEG-TS media segments and one selected
+master-playlist variant. It deliberately rejects AES-encrypted segments,
+fragmented MP4 playlists, byte-range segments, and low-latency HLS parts.
+Alternate audio renditions are not yet multiplexed. The PMC playlist URL and
+its current availability have not been verified by this repository.
+
+## Important scope
+
+The generated IQ is a digital encoding of the actual MPEG-TS bytes fetched
+from HLS; it is not a capture of satellite RF and does not create a Ku-band
+signal. The first HLS download still consumes internet data. Replaying
+previously saved TS or IQ files can be offline after the bytes have been
+obtained.
+
+This repository currently contains a Go CLI and Go unit tests, not an Android
+APK or a complete on-device KISS-DVB receiver.
+
+## Validation
+
+GitHub Actions runs `go test ./...` and `go vet ./...` on pushes. Unit tests
+cover packet parsing, FEC primitives, QPSK/RRC behavior, and the streaming
+pipeline. These are software tests, not proof of successful reception from a
+satellite or a live PMC service.
