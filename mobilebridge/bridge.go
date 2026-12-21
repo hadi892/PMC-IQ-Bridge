@@ -157,6 +157,16 @@ func (b *Bridge) DecodeIQToTransportStream(inputPath, outputPath string) error {
 	if inputPath == "" || outputPath == "" {
 		return errors.New("mobilebridge: I/Q input and transport output paths are required")
 	}
+	info, err := os.Stat(inputPath)
+	if err != nil {
+		return fmt.Errorf("stat I/Q file: %w", err)
+	}
+	// The current batch Viterbi implementation retains a full-capture
+	// traceback. Refuse large inputs rather than exhausting Android RAM.
+	const maxBatchIQBytes = int64(16 << 20)
+	if info.Size() > maxBatchIQBytes {
+		return fmt.Errorf("I/Q file is %d bytes; safe batch decoder limit is %d bytes. Use direct HLS playback for the PMC stream", info.Size(), maxBatchIQBytes)
+	}
 	raw, err := os.ReadFile(inputPath)
 	if err != nil {
 		return fmt.Errorf("read I/Q file: %w", err)
