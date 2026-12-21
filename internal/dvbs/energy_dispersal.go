@@ -37,14 +37,14 @@ func RandomizeGroup(input []byte) ([]byte, error) {
 	}
 
 	// The DVB-S PRBS is x^15 + x^14 + 1, initialized with
-	// 100101010000000. This register representation follows the
-	// MSB-first recurrence used by the DVB reference implementation.
-	reg := uint16(0x4A80)
+	// 100101010000000. This register representation is equivalent to the ETSI loading sequence
+	// and matches the read-only KISS-DVB derandomizer implementation.
+	reg := uint16(0x00A9)
 	clockByte := func() byte {
 		var value byte
 		for bit := 0; bit < 8; bit++ {
-			feedback := byte(((reg >> 1) ^ reg) & 1)
-			reg = (reg >> 1) | (uint16(feedback) << 14)
+			feedback := byte(((reg >> 13) ^ (reg >> 14)) & 1)
+			reg = ((reg << 1) | uint16(feedback)) & 0x7FFF
 			value = (value << 1) | feedback
 		}
 		return value
