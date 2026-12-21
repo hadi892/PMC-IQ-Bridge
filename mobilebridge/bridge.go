@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"encoding/binary"
+	"math"
 	"net/http"
 	"os"
 	"time"
@@ -148,3 +150,42 @@ func (b *Bridge) GenerateHLS(sourceURL, outputPath string, maxBandwidth int64, s
 	return nil
 }
 
+// DecodeIQToTransportStream recovers MPEG-TS from a complete CF32_LE DVB-S
+// baseband capture produced by this package. It is a software loopback
+// decoder; it does not receive satellite RF.
+func (b *Bridge) DecodeIQToTransportStream(inputPath, outputPath string) error {
+	if inputPath == "" || outputPath == "" {
+		return errors.New("mobilebridge: I/Q input and transport output paths are required")
+	}
+	raw, err := os.ReadFile(inputPath)
+	if err != nil {
+		return fmt.Errorf("read I/Q file: %w", err)
+	}
+	if len(raw) == 0 || len(raw)%8 != 0 {
+		return fmt.Errorf("I/Q file must contain complete CF32_LE complex samples (8-byte alignment), got %d bytes", len(raw))
+	}
+	samples := make([]complex64, len(raw)/8)
+	for i := range samples {
+		off := i * 8
+		iv := math.Float32frombits(binary.LittleEndian.Uint32(raw[off:off+4]))
+		qv := math.Float32frombits(binary.LittleEndian.Uint32(raw[off+4:off+8]))
+		if math.IsNaN(float64(iv)) || math.IsInf(float64(iv), 0) || math.IsNaN(float64(qv)) || math.IsInf(float64(qv), 0) {
+			return fmt.Errorf("invalid non-finite I/Q sample at index %d", i)
+		}
+		samples[i] = complex(iv, qv)
+	}
+	timing := dvbs.NewKISSDVBTimingRecovery()
+	front, err := dvbs.NewQPSKReceiverFrontEnd(0.35, 7, 2, 0.01, -0.5, 0.5, timing)
+	if err != nil {
+		return fmt.Errorf("create QPSK receiver: %w", err)
+	}
+	soft := front.Process(samples)
+	decoded, err := dvbs.DecodeDVBSSoftStream(soft)
+	if err != nil {
+		return fmt.Errorf("decode DVB-S I/Q: %w", err)
+	}
+	if err := os.WriteFile(outputPath, decoded.TransportStream, 0600); err != nil {
+		return fmt.Errorf("write recovered MPEG-TS: %w", err)
+	}
+	return nil
+}
