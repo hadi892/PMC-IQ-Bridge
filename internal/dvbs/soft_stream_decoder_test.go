@@ -31,7 +31,7 @@ func TestDecodeDVBSSoftStreamRoundTripAndPhaseSearch(t *testing.T) {
     bits := UnpackBitsMSB(coded)
     soft := make([]byte, len(bits))
     for i, bit := range bits {
-        if bit == 0 { soft[i] = 0 } else { soft[i] = 255 }
+        if bit == 0 { soft[i] = 0 } else { soft[i] = 254 }
     }
 
     // Apply a known non-zero ambiguity transform; decoder must find a valid
