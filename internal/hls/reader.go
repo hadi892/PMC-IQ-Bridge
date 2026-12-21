@@ -229,6 +229,9 @@ func parsePlaylist(data []byte) ([]variant, mediaPlaylist, error) {
 
 		switch {
 		case strings.HasPrefix(line, "#EXT-X-STREAM-INF:"):
+			if strings.Contains(line, "AUDIO=") {
+				return nil, media, ErrUnsupportedPlaylist
+			}
 			value := attribute(line, "BANDWIDTH")
 			bandwidth, err := strconv.ParseInt(value, 10, 64)
 			if err != nil || bandwidth <= 0 {
@@ -252,6 +255,10 @@ func parsePlaylist(data []byte) ([]variant, mediaPlaylist, error) {
 			media.endList = true
 		case strings.HasPrefix(line, "#EXT-X-KEY:"):
 			if !strings.Contains(line, "METHOD=NONE") {
+				return nil, media, ErrUnsupportedPlaylist
+			}
+		case strings.HasPrefix(line, "#EXT-X-MEDIA:"):
+			if strings.Contains(line, "TYPE=AUDIO") && strings.Contains(line, "URI=") {
 				return nil, media, ErrUnsupportedPlaylist
 			}
 		case strings.HasPrefix(line, "#EXT-X-MAP:"),
