@@ -28,7 +28,7 @@ func DecodeDVBSSoftStream(soft []byte) (*DVBSSoftStreamResult, error) {
         return nil, fmt.Errorf("DVB-S soft stream does not produce byte-aligned Viterbi output")
     }
     decodedBytes := decodedBits/8
-    const startup = InterleaverBranches * InterleaverStep * (InterleaverBranches-1) / 2
+    const startup = InterleaverBranches * InterleaverMaxDelay
     const groupBytes = packetsPerGroup * RSPacketBytes
     if decodedBytes < startup+groupBytes {
         return nil, fmt.Errorf("DVB-S capture too short: need at least %d decoded bytes for interleaver startup and one transport group, got %d", startup+groupBytes, decodedBytes)
