@@ -84,7 +84,8 @@ func main() {
 			}
 			continue
 		}
-		if errors.Is(readErr, io.EOF) || errors.Is(readErr, io.ErrUnexpectedEOF) {
+		if errors.Is(readErr, io.EOF) || errors.Is(readErr, io.ErrUnexpectedEOF) ||
+			errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
 			break
 		}
 		log.Fatalf("read MPEG-TS: %v", readErr)
