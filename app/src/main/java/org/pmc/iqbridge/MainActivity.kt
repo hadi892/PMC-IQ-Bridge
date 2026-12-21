@@ -128,13 +128,16 @@ class MainActivity : AppCompatActivity() {
             try {
                 val nativeBridge = Mobilebridge.newBridge()
                 bridge = nativeBridge
-                nativeBridge.generateHLS(url, output.absolutePath, 128000L, 2, 0.35)
+                nativeBridge.generateHLS(url, output.absolutePath, 0L, 2, 0.35)
                 generatedIq = output
+                val transport = File(output.parentFile, "pmc-recovered.ts")
+                nativeBridge.decodeIQToTransportStream(output.absolutePath, transport.absolutePath)
                 runOnUiThread {
                     generateButton.isEnabled = true
                     stopButton.isEnabled = false
                     loadGeneratedButton.isEnabled = output.isFile && output.length() >= 8L
-                    status.text = "فایل I/Q ساخته شد.\nحجم: ${output.length()} بایت\nنمونه‌های مختلط CF32_LE: ${output.length() / 8}\nمسیر: ${output.absolutePath}"
+                    status.text = "فایل I/Q به MPEG-TS تبدیل شد.\\nحجم I/Q: ${output.length()} بایت\\nحجم MPEG-TS: ${transport.length()} بایت\\nدر حال تلاش برای پخش خودکار…"
+                    playTransportStream(Uri.fromFile(transport))
                 }
             } catch (error: Exception) {
                 runOnUiThread {
