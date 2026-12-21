@@ -28,6 +28,7 @@ type metadata struct {
 	CodeRate       string  `json:"code_rate"`
 	SamplesPerSym  int     `json:"samples_per_symbol"`
 	SymbolRate     int64   `json:"symbol_rate"`
+	ExpectedTSBitrate int64 `json:"expected_ts_bitrate_bps"`
 	SampleRate     int64   `json:"sample_rate"`
 	RollOff        float64 `json:"rolloff"`
 }
@@ -117,7 +118,8 @@ func main() {
 		SourceURL: *source, OutputFormat: "CF32_LE (float32 I, float32 Q; headerless)",
 		Modulation: "DVB-S QPSK", CodeRate: "1/2",
 		SamplesPerSym: *sps, SymbolRate: *symbolRate,
-		SampleRate: *symbolRate * int64(*sps), RollOff: *rolloff,
+		SampleRate: *symbolRate * int64(*sps),
+		ExpectedTSBitrate: *symbolRate * 188 / 204, RollOff: *rolloff,
 	}
 	metaPath := *output + ".json"
 	metaFile, err := os.Create(metaPath)
