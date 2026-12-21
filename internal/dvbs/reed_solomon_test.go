@@ -33,8 +33,9 @@ func TestEncodeRSPacketZeroPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got[RSDataBytes:], make([]byte, RSParityBytes)) {
-		t.Fatalf("zero packet should have zero parity, got %v", got[RSDataBytes:])
+	want := []byte{126, 52, 164, 147, 198, 44, 251, 35, 13, 240, 12, 158, 87, 150, 253, 91}
+	if !bytes.Equal(got[RSDataBytes:], want) {
+		t.Fatalf("sync-only packet parity mismatch: got %v, want %v", got[RSDataBytes:], want)
 	}
 }
 
