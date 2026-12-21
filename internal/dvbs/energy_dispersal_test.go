@@ -64,4 +64,13 @@ func TestRandomizeGroupFirstPRBSByte(t *testing.T) {
 	if got, want := randomized[1], input[1]^0x03; got != want {
 		t.Fatalf("first randomized payload byte = 0x%02X, want 0x%02X", got, want)
 	}
+	if got, want := randomized[2], input[2]^0xF6; got != want {
+		t.Fatalf("second randomized payload byte = 0x%02X, want 0x%02X", got, want)
+	}
+	// After 187 payload bytes, the generator clocks through packet 2's
+	// sync byte with output disabled; the next payload byte is XORed by 0x9F.
+	nextPacket := TransportPacketSize + 1
+	if got, want := randomized[nextPacket], input[nextPacket]^0x9F; got != want {
+		t.Fatalf("packet 2 first payload byte = 0x%02X, want 0x%02X", got, want)
+	}
 }
