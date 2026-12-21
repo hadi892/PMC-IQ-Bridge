@@ -33,10 +33,11 @@ go run ./cmd/pmc-iq-bridge -out pmc.cf32
 ```
 
 The default HLS variant cap is 128 kbit/s. Use `-max-bandwidth 0` to select
-the lowest advertised variant without a fixed cap. The nominal symbol rate
-and samples per symbol are configurable; the output metadata records the
-sample rate as their product. The receiver must be configured with matching
-sample/symbol rates.
+the lowest advertised variant without a fixed cap. The defaults are 1 Msymbol/s and 2 samples/symbol (2 Msamples/s), matching
+the values hard-coded in the inspected KISS-DVB `main.go`. At 2 samples per
+symbol, the transmitter uses a 15-tap RRC span to match KISS-DVB's current
+15-tap receive filter. Other rates can be selected, but KISS-DVB must be
+configured with matching sample/symbol rates and compatible filter settings.
 
 ## KISS-DVB compatibility
 
@@ -45,10 +46,13 @@ The KISS-DVB `CFileFrontend` source was inspected read-only. It reads a
 headerless CF32_LE (8 bytes per complex sample), not CS16_LE. No source files
 in the KISS-DVB repository are changed by this project.
 
-The byte representation is confirmed. Full end-to-end demodulation by KISS-DVB
-has **not** yet been demonstrated; sample-rate configuration, convolutional
-interoperability, and receiver lock still require an independent test using
-an actual media stream.
+The byte representation is confirmed. The transmitter's PRBS recurrence is
+also checked against KISS-DVB's read-only `dvbs.go` implementation and ETSI
+EN 300 421. The selected convolutional polynomials (0x4F/0x6D) match the
+KISS-DVB Viterbi implementation. Full end-to-end demodulation by KISS-DVB has
+**not** yet been demonstrated; RS parity interoperability, filter response,
+constellation orientation, and receiver lock still require an independent
+test using an actual media stream.
 
 ## HLS limitations
 
@@ -67,7 +71,10 @@ previously saved TS or IQ files can be offline after the bytes have been
 obtained.
 
 This repository currently contains a Go CLI and Go unit tests, not an Android
-APK or a complete on-device KISS-DVB receiver.
+APK or a complete on-device receiver. KISS-DVB's current desktop entry point
+uses GLFW/OpenGL and desktop UI dependencies, so it cannot simply be dropped
+into an Android app unchanged. A separate Android receiver/UI port would be
+required; the upstream KISS-DVB repository remains read-only.
 
 ## Validation
 
