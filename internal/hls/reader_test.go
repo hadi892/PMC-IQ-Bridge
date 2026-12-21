@@ -1,7 +1,11 @@
 package hls
 
 import (
+	"context"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -36,5 +40,33 @@ func TestRejectEncryptedPlaylist(t *testing.T) {
 	_, _, err := parsePlaylist(input)
 	if !errors.Is(err, ErrUnsupportedPlaylist) {
 		t.Fatalf("got %v, want ErrUnsupportedPlaylist", err)
+	}
+}
+
+func TestOpenReadsHTTPMediaSegment(t *testing.T) {
+	segment := []byte{0x47, 0x00, 0x10, 0x10, 1, 2, 3, 4}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/index.m3u8":
+			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+			_, _ = io.WriteString(w, "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n")
+		case "/segment.ts":
+			_, _ = w.Write(segment)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	reader, err := Open(context.Background(), server.URL+"/index.m3u8", server.Client(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(segment) {
+		t.Fatalf("got %v, want %v", got, segment)
 	}
 }
