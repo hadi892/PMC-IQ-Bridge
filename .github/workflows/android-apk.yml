@@ -46,7 +46,8 @@ jobs:
           go-version: "1.26.x"
       - name: Build Go Android bridge
         run: |
-          go get -tool golang.org/x/mobile/cmd/gobind@latest\n          go install golang.org/x/mobile/cmd/gomobile@latest
+          go get -tool golang.org/x/mobile/cmd/gobind@latest
+          go install golang.org/x/mobile/cmd/gomobile@latest
           gomobile init
           mkdir -p app/libs
           gomobile bind -target=android -androidapi=26 -javapkg=org.pmc.iqbridge.nativebridge -o app/libs/pmcbridge.aar ./mobilebridge
