@@ -8,7 +8,7 @@ import (
 func TestConvolutionalEncoderImpulseVector(t *testing.T) {
 	encoder := NewConvolutionalEncoder()
 	got := encoder.Process([]byte{0x80})
-	want := []byte{0xD3, 0xEC}
+	want := []byte{0xEF, 0x1C}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("impulse encoding mismatch: got %08b, want %08b", got, want)
 	}
