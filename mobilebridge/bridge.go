@@ -1,0 +1,156 @@
+// Package mobilebridge exposes the DVB-S HLS-to-IQ pipeline to Android via gomobile.
+package mobilebridge
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/hadi892/PMC-IQ-Bridge/internal/dvbs"
+	"github.com/hadi892/PMC-IQ-Bridge/internal/hls"
+	"github.com/hadi892/PMC-IQ-Bridge/internal/iq"
+	"github.com/hadi892/PMC-IQ-Bridge/internal/mpegts"
+)
+
+// Bridge owns one cancellable HLS-to-IQ conversion.
+type Bridge struct {
+	cancel context.CancelFunc
+}
+
+// NewBridge creates a bridge for one conversion at a time.
+func NewBridge() *Bridge {
+	return &Bridge{}
+}
+
+// Cancel stops the active HLS stream and finalizes the output file.
+func (b *Bridge) Cancel() {
+	if b != nil && b.cancel != nil {
+		b.cancel()
+	}
+}
+
+// GenerateHLS downloads an HLS MPEG-TS stream and writes DVB-S QPSK CF32_LE IQ.
+// The source must be an unencrypted MPEG-TS HLS playlist. Live streams continue
+// until Cancel is called. Incomplete groups of fewer than eight TS packets are
+// discarded rather than replaced with fabricated transport packets.
+func (b *Bridge) GenerateHLS(sourceURL, outputPath string, maxBandwidth int64, samplesPerSymbol int, rolloff float64) error {
+	if b == nil {
+		return errors.New("mobilebridge: nil bridge")
+	}
+	if sourceURL == "" || outputPath == "" {
+		return errors.New("mobilebridge: source URL and output path are required")
+	}
+	if b.cancel != nil {
+		return errors.New("mobilebridge: conversion already active")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	b.cancel = cancel
+	defer func() {
+		cancel()
+		b.cancel = nil
+	}()
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	stream, err := hls.Open(ctx, sourceURL, client, maxBandwidth)
+	if err != nil {
+		return fmt.Errorf("open PMC HLS: %w", err)
+	}
+	tsReader := mpegts.NewReader(stream)
+
+	encoder, err := dvbs.NewStreamEncoder(samplesPerSymbol, rolloff)
+	if err != nil {
+		return fmt.Errorf("create DVB-S encoder: %w", err)
+	}
+	file, err := os.Create(outputPath)
+	if err != nil {
+		return fmt.Errorf("create I/Q file: %w", err)
+	}
+	defer file.Close()
+
+	writer, err := iq.NewFloat32LEWriter(file)
+	if err != nil {
+		return err
+	}
+
+	group := make([]byte, 0, 8*mpegts.PacketSize)
+	var packets, groups uint64
+	for {
+		packet, readErr := tsReader.ReadPacket()
+		if readErr == nil {
+			group = append(group, packet[:]...)
+			packets++
+			if len(group) == 8*mpegts.PacketSize {
+				samples, encodeErr := encoder.ProcessGroup(group)
+				if encodeErr != nil {
+					return fmt.Errorf("encode group %d: %w", groups, encodeErr)
+				}
+				if writeErr := writer.WriteSamples(samples); writeErr != nil {
+					return fmt.Errorf("write I/Q group %d: %w", groups, writeErr)
+				}
+				groups++
+				group = group[:0]
+			}
+			continue
+		}
+		if errors.Is(readErr, io.EOF) || errors.Is(readErr, io.ErrUnexpectedEOF) ||
+			errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
+			break
+		}
+		return fmt.Errorf("read MPEG-TS: %w", readErr)
+	}
+
+	if err := writer.WriteSamples(encoder.Flush()); err != nil {
+		return fmt.Errorf("write RRC tail: %w", err)
+	}
+	if err := file.Sync(); err != nil {
+		return fmt.Errorf("sync I/Q file: %w", err)
+	}
+
+	meta := struct {
+		SourceURL string  `json:"source_url"`
+		Format    string  `json:"format"`
+		Modulation string `json:"modulation"`
+		CodeRate  string  `json:"code_rate"`
+		SPS       int     `json:"samples_per_symbol"`
+		Rolloff   float64 `json:"rolloff"`
+		Packets   uint64  `json:"complete_ts_packets"`
+		Groups    uint64  `json:"encoded_groups"`
+	}{
+		SourceURL: sourceURL,
+		Format: "CF32_LE (float32 I, float32 Q; headerless)",
+		Modulation: "DVB-S QPSK",
+		CodeRate: "1/2",
+		SPS: samplesPerSymbol,
+		Rolloff: rolloff,
+		Packets: packets,
+		Groups: groups,
+	}
+	metaFile, err := os.Create(outputPath + ".json")
+	if err != nil {
+		return fmt.Errorf("create metadata: %w", err)
+	}
+	if err := json.NewEncoder(metaFile).Encode(meta); err != nil {
+		metaFile.Close()
+		return fmt.Errorf("write metadata: %w", err)
+	}
+	if err := metaFile.Close(); err != nil {
+		return fmt.Errorf("close metadata: %w", err)
+	}
+	if groups == 0 {
+		return errors.New("PMC stream ended before eight complete MPEG-TS packets arrived; no valid DVB-S group was encoded")
+	}
+	return nil
+}
+
+// StopOnProcessSignal is intentionally unused by Android; retained as a small
+// compile-time guard that the package only relies on standard Go APIs.
+var _ = signal.NotifyContext
+var _ = syscall.SIGTERM
