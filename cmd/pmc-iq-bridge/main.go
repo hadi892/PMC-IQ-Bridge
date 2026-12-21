@@ -36,8 +36,8 @@ func main() {
 	source := flag.String("url", "https://pmchls.wns.live/hls/stream.m3u8", "PMC HLS M3U8 URL")
 	output := flag.String("out", "pmc.cf32", "output raw CF32_LE IQ file")
 	maxBandwidth := flag.Int64("max-bandwidth", 128000, "maximum HLS variant bandwidth in bit/s; 0 selects the lowest variant")
-	sps := flag.Int("sps", 4, "IQ samples per QPSK symbol")
-	symbolRate := flag.Int64("symbol-rate", 250000, "nominal QPSK symbol rate in symbols/s")
+	sps := flag.Int("sps", 2, "IQ samples per QPSK symbol (KISS-DVB default is 2)")
+	symbolRate := flag.Int64("symbol-rate", 1000000, "QPSK symbol rate in symbols/s (KISS-DVB default is 1 MHz)")
 	rolloff := flag.Float64("rolloff", 0.35, "RRC roll-off factor")
 	flag.Parse()
 
