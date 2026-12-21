@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
             text = "دریافت PMC و ساخت فایل I/Q"
             setOnClickListener { generateIqFromHls() }
         }
-        loadGeneratedButton = Button(this).apply {
+        stopButton = Button(this).apply {\n            text = "توقف دریافت استریم"\n            isEnabled = false\n            setOnClickListener {\n                bridge?.cancel()\n                status.text = "درخواست توقف ارسال شد؛ فایل I/Q در حال نهایی‌سازی است."\n            }\n        }\n        loadGeneratedButton = Button(this).apply {
             text = "انتخاب فایل I/Q تولیدشده"
             isEnabled = false
             setOnClickListener {
