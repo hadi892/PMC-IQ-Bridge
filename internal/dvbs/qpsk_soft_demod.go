@@ -38,7 +38,7 @@ func RotateQPSKSoftSymbols(soft []byte, rotation int) []byte {
 	}
 	turns := rotation % 4
 	conjugate := rotation >= 4
-	for i := 0; i < len(out); i += 2 {
+	for i := 0; i+1 < len(out); i += 2 {
 		for turn := 0; turn < turns; turn++ {
 			x, y := out[i], out[i+1]
 			out[i] = 254 - y
