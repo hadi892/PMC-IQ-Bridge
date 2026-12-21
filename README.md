@@ -25,10 +25,11 @@ DVB-S QPSK complex-baseband IQ file intended for the **unchanged** KISS-DVB
 -> RS(204,188) -> convolutional interleaver -> convolutional encoder
 -> QPSK -> RRC -> CF32_LE IQ`
 
-Example invocation:
+The CLI defaults to the publicly listed PMC playlist
+`https://pmchls.wns.live/hls/stream.m3u8`. Example invocation:
 
 ```sh
-go run ./cmd/pmc-iq-bridge -url "https://example.invalid/live.m3u8" -out pmc.cf32
+go run ./cmd/pmc-iq-bridge -out pmc.cf32
 ```
 
 The default HLS variant cap is 128 kbit/s. Use `-max-bandwidth 0` to select
