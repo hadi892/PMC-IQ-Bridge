@@ -7,13 +7,13 @@ const (
 	ConvolutionalRateNumerator    = 1
 	ConvolutionalRateDenominator  = 2
 	convolutionalMask             = 0x7F
-	convolutionalPolyX            = 0o171
-	convolutionalPolyY            = 0o133
+	convolutionalPolyX            = 0o117
+	convolutionalPolyY            = 0o155
 )
 
 // ConvolutionalEncoder is the DVB-S K=7, rate-1/2 inner encoder.
 // Input and output bytes are processed MSB-first. Each input bit emits
-// the parity of the shift register masked by 0171, then by 0133.
+// the parity of the shift register masked by the bit-reversed 0117 and 0155 masks (the decoder's 0x4F/0x6D convention).
 // State is preserved between Process calls; no tail bits are inserted.
 type ConvolutionalEncoder struct {
 	state byte
