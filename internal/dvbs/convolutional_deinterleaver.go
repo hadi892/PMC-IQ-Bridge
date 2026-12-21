@@ -3,7 +3,7 @@ package dvbs
 // ConvolutionalDeinterleaver reverses the DVB-S Forney interleaver.
 // Receiver branch delays are reversed: branch j has delay 17*(11-j).
 // With matched transmitter/receiver states, the combined fixed latency
-// is 187 bytes.
+// is 12 * 17 * 11 = 2244 bytes.
 type ConvolutionalDeinterleaver struct {
 	branch int
 	lines  [InterleaverBranches][]byte
@@ -33,7 +33,7 @@ func (d *ConvolutionalDeinterleaver) Reset() {
 }
 
 // Process deinterleaves bytes while preserving state between calls.
-// The first 187 output bytes are the expected zero-filled startup transient.
+// The first 2244 output bytes are the expected zero-filled startup transient.
 func (d *ConvolutionalDeinterleaver) Process(input []byte) []byte {
 	if d == nil {
 		return nil
