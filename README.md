@@ -10,8 +10,9 @@ DVB-S QPSK complex-baseband IQ file intended for the **unchanged** KISS-DVB
   refresh, and lowest-bandwidth variant selection (or a configured cap).
 - MPEG-TS 188-byte packet alignment and sync recovery.
 - DVB-S energy dispersal in groups of eight TS packets.
-- Shortened systematic RS(204,188) outer encoder over GF(256), polynomial
-  0x11D, roots alpha^0 through alpha^15.
+- Shortened systematic RS(204,188) outer encoder and receiver-side decoder
+  over GF(256), polynomial 0x11D, roots alpha^0 through alpha^15; decoder
+  corrects up to eight byte errors per 204-byte codeword.
 - Forney convolutional byte interleaver and matching receiver-side
 deinterleaver, I=12 and M=17 (2244-byte combined latency).
 - K=7, rate-1/2 convolutional encoder. Its bit order follows the
@@ -60,7 +61,7 @@ The byte representation is confirmed. The transmitter's PRBS recurrence is
 also checked against KISS-DVB's read-only `dvbs.go` implementation and ETSI
 EN 300 421. The selected convolutional polynomials (0x4F/0x6D) match the
 KISS-DVB Viterbi implementation. Full end-to-end demodulation by KISS-DVB has
-**not** yet been demonstrated; RS parity interoperability, the soft-decision Viterbi decoder, filter response,
+**not** yet been demonstrated; soft-decision Viterbi decoding, filter response,
 constellation orientation, timing recovery, and receiver lock still require
 implementation or an independent test using an actual media stream.
 
@@ -89,6 +90,6 @@ required; the upstream KISS-DVB repository remains read-only.
 ## Validation
 
 GitHub Actions runs `go test ./...` and `go vet ./...` on pushes. Unit tests
-cover packet parsing, FEC primitives, QPSK/RRC behavior, and the streaming
-pipeline. These are software tests, not proof of successful reception from a
+cover packet parsing, RS correction up to eight byte errors, FEC primitives,
+QPSK/RRC behavior, and the streaming pipeline. These are software tests, not proof of successful reception from a
 satellite or a live PMC service.
