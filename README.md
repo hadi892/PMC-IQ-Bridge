@@ -35,9 +35,18 @@ go run ./cmd/pmc-iq-bridge -out pmc.cf32
 The default HLS variant cap is 128 kbit/s. Use `-max-bandwidth 0` to select
 the lowest advertised variant without a fixed cap. The defaults are 1 Msymbol/s and 2 samples/symbol (2 Msamples/s), matching
 the values hard-coded in the inspected KISS-DVB `main.go`. At 2 samples per
-symbol, the transmitter uses a 15-tap RRC span to match KISS-DVB's current
-15-tap receive filter. Other rates can be selected, but KISS-DVB must be
-configured with matching sample/symbol rates and compatible filter settings.
+symbol, the transmitter uses 15 RRC taps to match the current receiver filter
+length. The metadata also reports the corresponding MPEG-TS rate:
+`symbol_rate * 188 / 204` (about 921.6 kbit/s at 1 Msymbol/s).
+
+**Important rate constraint:** choosing a sample rate alone does not make an
+arbitrary HLS stream compatible. The input TS packet rate must correspond to
+the chosen symbol rate, or a proper rate adapter with PCR handling is needed.
+The current CLI does not yet insert null packets or retime PCR values. Therefore
+the generated IQ must not be assumed to play at the original programme speed
+or lock in KISS-DVB merely because the sample format and nominal clock match.
+Other rates can be selected, but the receiver must use matching sample/symbol
+rates and compatible filter settings.
 
 ## KISS-DVB compatibility
 
