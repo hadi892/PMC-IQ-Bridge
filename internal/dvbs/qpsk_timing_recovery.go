@@ -13,6 +13,7 @@ type QPSKSymbolTimingRecovery struct {
 	omega, omegaMid, omegaLimit float64
 	gainOmega, gainMu float64
 	mu float64
+	cursor float64
 	p2, p1, p0 complex64
 	c2, c1, c0 complex64
 	haveHistory int
@@ -38,7 +39,7 @@ func NewQPSKSymbolTimingRecovery(omega, gainOmega, mu, gainMu, omegaRelativeLimi
 	return &QPSKSymbolTimingRecovery{
 		omega: omega, omegaMid: omega,
 		omegaLimit: omegaRelativeLimit * omega,
-		gainOmega: gainOmega, gainMu: gainMu, mu: mu,
+		gainOmega: gainOmega, gainMu: gainMu, mu: mu, cursor: mu,
 	}, nil
 }
 
@@ -59,7 +60,7 @@ func timingSlicer(v complex64) complex64 {
 
 func linearComplex(a, b complex64, mu float64) complex64 {
 	m := float32(mu)
-	return a*(1-m) + b*m
+	return a*complex(1-m, 0) + b*complex(m, 0)
 }
 
 // Process returns recovered symbol samples. State and unconsumed input are
@@ -68,10 +69,9 @@ func (r *QPSKSymbolTimingRecovery) Process(input []complex64) []complex64 {
 	if r == nil || len(input) == 0 { return nil }
 	r.buffer = append(r.buffer, input...)
 	out := make([]complex64, 0, len(input)/2+2)
-	pos := 0.0
-	for pos+1 < float64(len(r.buffer)) {
-		idx := int(math.Floor(pos))
-		frac := pos - float64(idx)
+	for r.cursor+1 < float64(len(r.buffer)) {
+		idx := int(math.Floor(r.cursor))
+		frac := r.cursor - float64(idx)
 		r.p2, r.p1, r.p0 = r.p1, r.p0, linearComplex(r.buffer[idx], r.buffer[idx+1], frac)
 		r.c2, r.c1, r.c0 = r.c1, r.c0, timingSlicer(r.p0)
 		x := (r.c0-r.c2) * complex(real(r.p1), -imag(r.p1))
@@ -85,20 +85,16 @@ func (r *QPSKSymbolTimingRecovery) Process(input []complex64) []complex64 {
 		if delta > r.omegaLimit { delta = r.omegaLimit }
 		if delta < -r.omegaLimit { delta = -r.omegaLimit }
 		r.omega = r.omegaMid + delta
-		r.mu += r.omega + r.gainMu*err
-		step := math.Floor(r.mu)
-		pos += step
-		r.mu -= step
+		r.cursor += r.omega + r.gainMu*err
 	}
-	consumed := int(math.Floor(pos))
+	consumed := int(math.Floor(r.cursor))
+	// Keep one prior sample for the two-point interpolator at chunk edges.
+	if consumed >= len(r.buffer) { consumed = len(r.buffer)-1 }
 	if consumed > 0 {
-		if consumed >= len(r.buffer) { consumed = len(r.buffer)-1 }
 		r.buffer = append(r.buffer[:0], r.buffer[consumed:]...)
-		pos -= float64(consumed)
+		r.cursor -= float64(consumed)
 	}
-	// pos is local to the retained buffer and is normally zero after integer
-	// stepping; preserve its fractional part as the loop's next interpolation.
-	if pos > 0 { r.mu = math.Mod(r.mu+pos, 1) }
+	r.mu = r.cursor - math.Floor(r.cursor)
 	return out
 }
 
