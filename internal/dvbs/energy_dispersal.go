@@ -20,9 +20,9 @@ func RandomizeGroup(input []byte) ([]byte, error) {
 	out := append([]byte(nil), input...)
 	for packet := 0; packet < packetsPerGroup; packet++ {
 		offset := packet * TransportPacketSize
-		expected := SyncByte
+		expected := byte(SyncByte)
 		if packet == 0 && input[offset] == InvertedSyncByte {
-			expected = InvertedSyncByte
+			expected = byte(InvertedSyncByte)
 		}
 		if input[offset] != expected {
 			return nil, fmt.Errorf("packet %d: invalid MPEG-TS sync byte 0x%02X", packet, input[offset])
