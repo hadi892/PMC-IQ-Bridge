@@ -17,8 +17,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import org.pmc.iqbridge.nativebridge.Bridge
-import org.pmc.iqbridge.nativebridge.Mobilebridge
+import org.pmc.iqbridge.nativebridge.mobilebridge.Bridge
+import org.pmc.iqbridge.nativebridge.mobilebridge.Mobilebridge
 import java.io.BufferedInputStream
 import java.io.File
 
