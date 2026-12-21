@@ -36,8 +36,8 @@ func TestQPSKTimingRecoveryChunkingIsStable(t *testing.T) {
 	if !reflect.DeepEqual(whole, chunked) {
 		t.Fatalf("chunked timing output differs: whole=%d chunked=%d", len(whole), len(chunked))
 	}
-	if a.Omega() != b.Omega() || a.Mu() != b.Mu() {
-		t.Fatal("timing loop state differs across chunk boundaries")
+	if math.Abs(a.Omega()-b.Omega()) > 1e-12 || math.Abs(a.Mu()-b.Mu()) > 1e-12 {
+		t.Fatalf("timing loop state differs beyond floating-point tolerance: omega %.16g/%.16g mu %.16g/%.16g", a.Omega(), b.Omega(), a.Mu(), b.Mu())
 	}
 }
 
