@@ -74,7 +74,12 @@ type StreamEncoder struct {
 
 // NewStreamEncoder creates a DVB-S rate-1/2 QPSK modulator.
 func NewStreamEncoder(samplesPerSymbol int, rolloff float64) (*StreamEncoder, error) {
-	shaper, err := NewRRCShaper(samplesPerSymbol, 10, rolloff)
+	spanSymbols := 10
+	if samplesPerSymbol == 2 {
+		// KISS-DVB's current receiver config uses a 15-tap RRC at 2 sps.
+		spanSymbols = 7
+	}
+	shaper, err := NewRRCShaper(samplesPerSymbol, spanSymbols, rolloff)
 	if err != nil {
 		return nil, err
 	}
