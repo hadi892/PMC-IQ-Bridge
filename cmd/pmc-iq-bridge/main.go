@@ -33,7 +33,7 @@ type metadata struct {
 }
 
 func main() {
-	source := flag.String("url", "", "HLS M3U8 URL")
+	source := flag.String("url", "https://pmchls.wns.live/hls/stream.m3u8", "PMC HLS M3U8 URL")
 	output := flag.String("out", "pmc.cf32", "output raw CF32_LE IQ file")
 	maxBandwidth := flag.Int64("max-bandwidth", 128000, "maximum HLS variant bandwidth in bit/s; 0 selects the lowest variant")
 	sps := flag.Int("sps", 4, "IQ samples per QPSK symbol")
@@ -41,9 +41,6 @@ func main() {
 	rolloff := flag.Float64("rolloff", 0.35, "RRC roll-off factor")
 	flag.Parse()
 
-	if *source == "" {
-		log.Fatal("missing -url: provide the PMC HLS playlist URL")
-	}
 	if *symbolRate <= 0 {
 		log.Fatal("-symbol-rate must be positive")
 	}
