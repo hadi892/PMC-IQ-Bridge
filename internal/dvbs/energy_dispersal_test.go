@@ -1,0 +1,55 @@
+package dvbs
+
+import (
+	"bytes"
+	"testing"
+)
+
+func testGroup() []byte {
+	data := make([]byte, packetsPerGroup*TransportPacketSize)
+	for packet := 0; packet < packetsPerGroup; packet++ {
+		offset := packet * TransportPacketSize
+		data[offset] = SyncByte
+		for i := 1; i < TransportPacketSize; i++ {
+			data[offset+i] = byte(packet*31 + i)
+		}
+	}
+	return data
+}
+
+func TestRandomizeGroupSyncAndRoundTrip(t *testing.T) {
+	input := testGroup()
+	randomized, err := RandomizeGroup(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if randomized[0] != InvertedSyncByte {
+		t.Fatalf("first sync = 0x%02X, want 0xB8", randomized[0])
+	}
+	for packet := 1; packet < packetsPerGroup; packet++ {
+		if got := randomized[packet*TransportPacketSize]; got != SyncByte {
+			t.Fatalf("packet %d sync = 0x%02X, want 0x47", packet, got)
+		}
+	}
+	restored, err := RandomizeGroup(randomized)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored[0] != SyncByte {
+		t.Fatalf("restored first sync = 0x%02X, want 0x47", restored[0])
+	}
+	if !bytes.Equal(restored, input) {
+		t.Fatal("applying the randomizer twice did not restore the input")
+	}
+}
+
+func TestRandomizeGroupRejectsInvalidInput(t *testing.T) {
+	if _, err := RandomizeGroup(make([]byte, 188)); err == nil {
+		t.Fatal("expected packet-count error")
+	}
+	input := testGroup()
+	input[TransportPacketSize] = 0
+	if _, err := RandomizeGroup(input); err == nil {
+		t.Fatal("expected sync-byte error")
+	}
+}
