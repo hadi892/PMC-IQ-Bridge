@@ -15,9 +15,9 @@ func TestConvolutionalInterleaverRoundTrip(t *testing.T) {
 	if len(got) != len(input) {
 		t.Fatalf("got %d bytes, want %d", len(got), len(input))
 	}
-	const latency = InterleaverMaxDelay
+	const latency = InterleaverBranches * InterleaverMaxDelay
 	if !bytes.Equal(got[latency:], input[:len(input)-latency]) {
-		t.Fatal("deinterleaved stream does not match input after 187-byte latency")
+		t.Fatal("deinterleaved stream does not match input after 2244-byte latency")
 	}
 }
 
