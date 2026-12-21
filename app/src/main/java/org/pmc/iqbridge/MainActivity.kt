@@ -17,7 +17,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import org.pmc.iqbridge.nativebridge.Mobilebridge
+import org.pmc.iqbridge.nativebridge.Bridge\nimport org.pmc.iqbridge.nativebridge.Mobilebridge
 import java.io.BufferedInputStream
 import java.io.File
 
@@ -28,7 +28,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var generateButton: Button
     private lateinit var loadGeneratedButton: Button
     private var player: ExoPlayer? = null
-    @Volatile private var bridge: Any? = null
+    @Volatile private var bridge: Bridge? = null
     @Volatile private var generatedIq: File? = null
 
     private val pickIq = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        runCatching { (bridge as? org.pmc.iqbridge.nativebridge.Bridge)?.cancel() }
+        runCatching { bridge?.cancel() }
         playerView.player = null
         player?.release()
         player = null
