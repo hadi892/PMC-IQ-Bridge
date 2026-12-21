@@ -9,8 +9,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/hadi892/PMC-IQ-Bridge/internal/dvbs"
@@ -150,7 +148,3 @@ func (b *Bridge) GenerateHLS(sourceURL, outputPath string, maxBandwidth int64, s
 	return nil
 }
 
-// StopOnProcessSignal is intentionally unused by Android; retained as a small
-// compile-time guard that the package only relies on standard Go APIs.
-var _ = signal.NotifyContext
-var _ = syscall.SIGTERM
