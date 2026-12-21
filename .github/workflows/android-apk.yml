@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
-      - "app/**"
+      - "app/**"\n      - "internal/**"\n      - "mobilebridge/**"\n      - "go.mod"\n      - "go.sum"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-apk.yml"
