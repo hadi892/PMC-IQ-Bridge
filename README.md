@@ -14,13 +14,13 @@ S16 IQ samples for file-based receiver input.
 - [ ] DVB-S convolutional interleaver.
 - [ ] DVB-S convolutional coding, rate 1/2.
 - [ ] QPSK mapping and RRC pulse shaping.
-- [ ] Headerless interleaved CS16_LE writer.
+- [x] Headerless interleaved complex-float32 LE writer for KISS-DVB CFileFrontend.
 - [ ] End-to-end verification against KISS-DVB.
 
 ## Data path
 
 `PMC M3U8 -> HLS -> MPEG-TS -> 188-byte packets -> DVB-S FEC -> QPSK/RRC
--> raw CS16_LE IQ -> KISS-DVB CFileFrontend`
+-> raw CF32_LE IQ -> KISS-DVB CFileFrontend`
 
 The TS reader in `internal/mpegts` accepts arbitrary byte chunking, aligns
 188-byte packets using the 0x47 sync byte, and attempts to recover after
@@ -28,16 +28,17 @@ junk or a lost alignment.
 
 ## IQ file contract (target)
 
-- Signed 16-bit integer samples.
-- Interleaved I,Q pairs.
+- IEEE-754 complex float32 samples (8 bytes per complex sample).
+- Interleaved I,Q components: float32(I), then float32(Q).
 - Little-endian byte order.
 - Headerless raw file; sample rate and symbol rate must be configured
   separately by the receiver.
 
-**Important:** the CS16 byte layout is a target output contract, not yet
-verified end-to-end against the exact KISS-DVB CFileFrontend implementation.
-The receiver source and its sample-rate assumptions must be checked before
-claiming interoperability.
+**Compatibility finding:** the inspected KISS-DVB CFileFrontend reads into
+`[]complex64` using `binary.Read` with little-endian encoding. The file writer
+therefore targets CF32_LE, not CS16_LE. This verifies the file reader's data
+representation, but does not yet prove that the generated DVB-S waveform will
+lock and decode end-to-end.
 
 ## Scope and limitations
 
