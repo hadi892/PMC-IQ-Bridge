@@ -32,8 +32,8 @@ func TestDecodeRSPacketCorrectsEightByteErrors(t *testing.T) {
 
 func TestDecodeRSStream(t *testing.T) {
 	packets := make([]byte, 2*RSDataBytes)
+	for i := range packets { packets[i] = byte(i*11 + 5) }
 	packets[0], packets[RSDataBytes] = SyncByte, SyncByte
-	for i := 1; i < len(packets); i++ { packets[i] = byte(i*11 + 5) }
 	encoded, err := EncodeRSStream(packets)
 	if err != nil { t.Fatal(err) }
 	encoded[42] ^= 0x55
