@@ -19,10 +19,10 @@ func MapQPSK(bits []byte) ([]complex64, error) {
 			return nil, fmt.Errorf("QPSK input bits must be 0 or 1")
 		}
 		iPart, qPart := float32(scale), float32(scale)
-		if bits[i+1] != 0 {
+		if bits[i] != 0 {
 			iPart = -iPart
 		}
-		if bits[i] != 0 {
+		if bits[i+1] != 0 {
 			qPart = -qPart
 		}
 		symbols[i/2] = complex(iPart, qPart)
