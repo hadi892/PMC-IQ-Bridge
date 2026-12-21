@@ -53,3 +53,15 @@ func TestRandomizeGroupRejectsInvalidInput(t *testing.T) {
 		t.Fatal("expected sync-byte error")
 	}
 }
+
+func TestRandomizeGroupFirstPRBSByte(t *testing.T) {
+	input := testGroup()
+	randomized, err := RandomizeGroup(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first PRBS byte after the inverted sync is 0x03 (MSB first).
+	if got, want := randomized[1], input[1]^0x03; got != want {
+		t.Fatalf("first randomized payload byte = 0x%02X, want 0x%02X", got, want)
+	}
+}
